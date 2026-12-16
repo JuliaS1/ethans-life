@@ -261,9 +261,11 @@ exports.handler = async (event) => {
           "&status=eq.approved&order=created_at.desc&limit=100";
       } else if (type === "profile") {
         path = "profile_photos?select=slot,image_url,caption";
+      } else if (type === "gallery") {
+        path = "gallery_photos?select=id,image_url,caption&order=created_at.desc&limit=60";
       } else {
         return reply(400, {
-          error: "Użyj ?type=words, ?type=notes lub ?type=profile."
+          error: "Użyj ?type=words, ?type=notes, ?type=profile lub ?type=gallery."
         });
       }
 
@@ -353,6 +355,123 @@ exports.handler = async (event) => {
     ) {
       await sleep(600);
       return reply(401, { error: "Wrong password." });
+    }
+
+    // --- Album: dodatkowe zdjęcia w ramkach ---
+    if (
+      data.type === "gallery-add" ||
+      data.type === "gallery-caption" ||
+      data.type === "gallery-delete"
+    ) {
+      if (!passwordMatches(data.password)) {
+        await sleep(600);
+        return reply(401, { error: "Wrong password." });
+      }
+
+      if (!SUPABASE_SERVICE_KEY) {
+        throw new Error("Brakuje SUPABASE_SERVICE_KEY w zmiennych Netlify.");
+      }
+
+      const hasCaption = typeof data.caption === "string";
+      const caption = hasCaption ? data.caption.trim() : "";
+
+      if (caption.length > 160) {
+        return reply(400, { error: "Podpis może mieć maks. 160 znaków." });
+      }
+
+      if (data.type === "gallery-add") {
+        if (typeof data.imageData !== "string" || !data.imageData) {
+          return reply(400, { error: "Najpierw wybierz zdjęcie." });
+        }
+
+        const countResponse = await supabaseRequest(
+          "gallery_photos?select=id&limit=60",
+          {},
+          SUPABASE_SERVICE_KEY
+        );
+
+        if (!countResponse.ok) {
+          return reply(502, await supabaseError(countResponse));
+        }
+
+        if ((await countResponse.json()).length >= 60) {
+          return reply(400, { error: "Album jest pełny (maks. 60 zdjęć). Usuń któreś zdjęcie." });
+        }
+
+        const uploaded = await uploadImage(data.imageData);
+
+        if (uploaded.error) {
+          return reply(400, { error: uploaded.error });
+        }
+
+        if (uploaded.storageError) {
+          return reply(502, uploaded.storageError);
+        }
+
+        const inserted = await supabaseRequest(
+          "gallery_photos",
+          {
+            method: "POST",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ image_url: uploaded.url, caption: caption || null })
+          },
+          SUPABASE_SERVICE_KEY
+        );
+
+        if (!inserted.ok) {
+          await removeImage(uploaded.url);
+          return reply(502, await supabaseError(inserted));
+        }
+
+        return reply(201, { message: "Dodano zdjęcie." });
+      }
+
+      const id = String(data.id ?? "");
+
+      if (!/^\d{1,18}$/.test(id)) {
+        return reply(400, { error: "Nieprawidłowe ID zdjęcia." });
+      }
+
+      if (data.type === "gallery-caption") {
+        const updated = await supabaseRequest(
+          `gallery_photos?id=eq.${id}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify({ caption: caption || null })
+          },
+          SUPABASE_SERVICE_KEY
+        );
+
+        if (!updated.ok) {
+          return reply(502, await supabaseError(updated));
+        }
+
+        if (!(await updated.json()).length) {
+          return reply(404, { error: "Nie znaleziono zdjęcia." });
+        }
+
+        return reply(200, { message: "Zapisano." });
+      }
+
+      const deleted = await supabaseRequest(
+        `gallery_photos?id=eq.${id}`,
+        { method: "DELETE", headers: { Prefer: "return=representation" } },
+        SUPABASE_SERVICE_KEY
+      );
+
+      if (!deleted.ok) {
+        return reply(502, await supabaseError(deleted));
+      }
+
+      const removedRows = await deleted.json();
+
+      if (!removedRows.length) {
+        return reply(404, { error: "Nie znaleziono zdjęcia." });
+      }
+
+      await removeImage(removedRows[0].image_url);
+      return reply(200, { message: "Usunięto." });
     }
 
     // --- Zdjęcia we wstępie (lewa i prawa ramka) ---
