@@ -191,6 +191,45 @@
       .photo-caption { font-size: 1rem; }
     }
 
+    /* Album: dodatkowe zdjęcia w ramkach */
+    .nav-pictures.empty { display: none; }
+    body.admin .nav-pictures.empty { display: inline-block; }
+    .pictures-section.empty { display: none; }
+    body.admin .pictures-section.empty { display: block; }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 30px 20px;
+      padding: 14px 6px 6px;
+    }
+
+    .gallery-grid .photo-note { margin: 0; }
+    .gallery-grid .photo-note:nth-child(3n + 1) { transform: rotate(-2.5deg); }
+    .gallery-grid .photo-note:nth-child(3n + 2) { transform: rotate(2deg); }
+    .gallery-grid .photo-note:nth-child(3n) { transform: rotate(-1deg); }
+    .gallery-grid .photo-frame img { cursor: zoom-in; }
+
+    .gallery-admin { display: none; margin-top: 18px; text-align: center; }
+    body.admin .gallery-admin { display: block; }
+    .gallery-hint { margin: 8px 0 0; font-size: 0.9rem; opacity: 0.75; }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(20, 12, 28, 0.88);
+    }
+
+    .lightbox figure { margin: 0; max-width: min(100%, 720px); text-align: center; color: #fff; }
+    .lightbox img { display: block; max-width: 100%; max-height: 78vh; margin: 0 auto; border: 8px solid #fff; border-radius: 6px; background: #fff; }
+    .lightbox figcaption { margin-top: 12px; font-family: "Patrick Hand", cursive; font-size: 1.3rem; overflow-wrap: anywhere; }
+    .lightbox-close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #51445d; font-size: 1.2rem; cursor: pointer; }
+
     /* Wystrój F1 */
     .start-lights {
       display: flex;
@@ -578,7 +617,7 @@
           <li><span>🌍</span><span>I love to discover the world!</span></li>
         </ul>
         <p class="about-birthday" id="ethan-birthday" role="status"></p>
-        
+        <button id="about-listen" type="button" class="secondary-button">🔊 Listen to me</button>
         </div>
         <figure class="photo-note photo-right empty" id="photo-right">
           <div class="photo-frame">
@@ -596,6 +635,7 @@
       </div>
       <div class="start-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
       <nav>
+        <a href="#pictures" id="nav-pictures" class="nav-pictures empty">📸 Pictures</a>
         <a href="#wordbook">📚 Wordbook</a>
         <a href="#notes">💌 Notes</a>
         <a href="#garage">🏎️ Garage</a>
@@ -615,6 +655,32 @@
   <div id="pit-board" class="pit-board" role="status"></div>
 
   <main>
+    <section id="pictures" class="section pictures-section empty">
+      <div class="section-heading">
+        <span class="section-icon">📸</span>
+        <div>
+          <h2>My pictures</h2>
+          <p>Moments I love</p>
+        </div>
+      </div>
+
+      <div id="gallery-grid" class="gallery-grid"></div>
+
+      <div class="gallery-admin">
+        <button id="gallery-add" type="button" class="primary-button">➕ Add picture</button>
+        <input id="gallery-input" type="file" class="file-input" multiple accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Choose pictures">
+        <p class="gallery-hint">You can choose a few pictures at once.</p>
+      </div>
+    </section>
+
+    <div id="lightbox" class="lightbox" hidden>
+      <button id="lightbox-close" type="button" class="lightbox-close" aria-label="Close">✖</button>
+      <figure>
+        <img id="lightbox-img" alt="">
+        <figcaption id="lightbox-caption"></figcaption>
+      </figure>
+    </div>
+
     <section id="wordbook" class="section">
       <div class="section-heading">
         <span class="section-icon">🧸</span>
@@ -1551,9 +1617,31 @@
         "🎂 I will be " + (age + 1) + " in " + days + " days!";
     }
 
-   
+    function aboutSpeech() {
+      const age = ethanAgeOn(new Date());
+      const ageWord = NUMBER_WORDS[age] || String(age);
 
-   
+      return "Hi, I'm Ethan! I'm " + ageWord + " years old. My birthday is on the eighth of January. " +
+        "I love race cars, and I have been to a real Formula One race! " +
+        "I want to be a famous football player one day. I love to play and to laugh. I love to discover the world!";
+    }
+
+    document.getElementById("about-listen").addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) return;
+
+      window.speechSynthesis.cancel();
+
+      // zdanie po zdaniu, bo część przeglądarek ucina długie wypowiedzi
+      (aboutSpeech().match(/[^.!?]+[.!?]*/g) || []).forEach(sentence => {
+        const utterance = new SpeechSynthesisUtterance(sentence.trim());
+        utterance.lang = "en-US";
+        utterance.rate = 0.85;
+        window.speechSynthesis.speak(utterance);
+      });
+    });
+
+    renderAbout();
+    document.addEventListener("visibilitychange", renderAbout);
 
     // --- Światła startowe w nagłówku ---
     (function startLights() {
@@ -1743,6 +1831,151 @@
     });
 
     loadProfile();
+
+    // --- Album: dodatkowe zdjęcia w ramkach ---
+
+    let gallery = [];
+
+    function updateGalleryVisibility() {
+      const empty = gallery.length === 0;
+      document.getElementById("pictures").classList.toggle("empty", empty);
+      document.getElementById("nav-pictures").classList.toggle("empty", empty);
+    }
+
+    function openLightbox(item) {
+      document.getElementById("lightbox-img").src = item.image_url;
+      document.getElementById("lightbox-img").alt = item.caption || "A picture";
+      document.getElementById("lightbox-caption").textContent = item.caption || "";
+      document.getElementById("lightbox").hidden = false;
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").hidden = true;
+      document.getElementById("lightbox-img").removeAttribute("src");
+    }
+
+    document.getElementById("lightbox").addEventListener("click", closeLightbox);
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeLightbox(); });
+
+    function galleryCard(item) {
+      const figure = document.createElement("figure");
+      figure.className = "photo-note";
+
+      const frame = document.createElement("div");
+      frame.className = "photo-frame";
+
+      const img = document.createElement("img");
+      img.src = item.image_url;
+      img.alt = item.caption || "A picture";
+      img.loading = "lazy";
+      img.addEventListener("click", () => openLightbox(item));
+      frame.appendChild(img);
+
+      const caption = document.createElement("figcaption");
+      caption.className = "photo-caption";
+      caption.textContent = item.caption || "";
+
+      const tools = document.createElement("div");
+      tools.className = "photo-tools";
+
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary-button";
+      edit.textContent = "✏️ Caption";
+      edit.addEventListener("click", async () => {
+        const text = await openModal({
+          title: "Photo caption",
+          message: "Write a short caption for this photo. You can leave it empty.",
+          withInput: true, inputType: "text", allowEmpty: true,
+          initial: item.caption || "", maxLength: 160, okText: "Save"
+        });
+        if (text === null) return;
+        await galleryRequest({ type: "gallery-caption", id: item.id, caption: text });
+      });
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary-button";
+      remove.textContent = "🗑 Remove";
+      remove.addEventListener("click", async () => {
+        const confirmed = await openModal({ title: "Remove picture?", message: "This picture will be removed from the page.", okText: "Remove" });
+        if (!confirmed) return;
+        await galleryRequest({ type: "gallery-delete", id: item.id });
+      });
+
+      tools.append(edit, remove);
+      figure.append(frame, caption, tools);
+      return figure;
+    }
+
+    function renderGallery() {
+      document.getElementById("gallery-grid").replaceChildren(...gallery.map(galleryCard));
+      updateGalleryVisibility();
+    }
+
+    async function loadGallery() {
+      try {
+        const rows = await requestJSON(API_URL + "?type=gallery");
+        gallery = Array.isArray(rows) ? rows : [];
+      } catch {
+        gallery = [];
+      }
+
+      renderGallery();
+    }
+
+    async function galleryRequest(payload) {
+      try {
+        await postJSON({ ...payload, password: adminPassword });
+        await loadGallery();
+        return true;
+      } catch (error) {
+        openModal({ title: "Couldn't save", message: error.message, showCancel: false });
+        if (/wrong password/i.test(error.message)) lockAdmin();
+        return false;
+      }
+    }
+
+    document.getElementById("gallery-add").addEventListener("click", () => document.getElementById("gallery-input").click());
+
+    document.getElementById("gallery-input").addEventListener("change", async () => {
+      const input = document.getElementById("gallery-input");
+      const files = [...input.files];
+      input.value = "";
+
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        let base64;
+
+        try {
+          let blob = file;
+
+          if (file.type === "image/gif") {
+            if (file.size > MAX_GIF_BYTES) throw new Error("This GIF is too big (max 2.5 MB).");
+          } else if (file.type.startsWith("image/")) {
+            blob = await shrinkImage(file);
+          } else {
+            throw new Error("Please choose a picture.");
+          }
+
+          base64 = await readAsBase64(blob);
+        } catch (error) {
+          await openModal({ title: "Couldn't use this picture", message: error.message, showCancel: false });
+          continue;
+        }
+
+        const caption = await openModal({
+          title: files.length > 1 ? "Caption (" + (index + 1) + " of " + files.length + ")" : "Photo caption",
+          message: "Write a short caption for this picture. You can leave it empty.",
+          withInput: true, inputType: "text", allowEmpty: true, maxLength: 160, okText: "Save"
+        });
+
+        if (caption === null) continue;
+        if (!(await galleryRequest({ type: "gallery-add", caption, imageData: base64 }))) break;
+      }
+    });
+
+    loadGallery();
 
     // --- Kategorie ---
 
