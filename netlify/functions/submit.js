@@ -261,11 +261,13 @@ exports.handler = async (event) => {
           "&status=eq.approved&order=created_at.desc&limit=100";
       } else if (type === "profile") {
         path = "profile_photos?select=slot,image_url,caption";
+      } else if (type === "about") {
+        path = "profile_note?select=title,body&id=eq.1";
       } else if (type === "gallery") {
         path = "gallery_photos?select=id,image_url,caption&order=created_at.desc&limit=60";
       } else {
         return reply(400, {
-          error: "Użyj ?type=words, ?type=notes, ?type=profile lub ?type=gallery."
+          error: "Użyj ?type=words, ?type=notes, ?type=profile, ?type=about lub ?type=gallery."
         });
       }
 
@@ -355,6 +357,72 @@ exports.handler = async (event) => {
     ) {
       await sleep(600);
       return reply(401, { error: "Wrong password." });
+    }
+
+    // --- Notatka o mnie (edytowalna po kłódce) ---
+    if (data.type === "about-save" || data.type === "about-reset") {
+      if (!passwordMatches(data.password)) {
+        await sleep(600);
+        return reply(401, { error: "Wrong password." });
+      }
+
+      if (!SUPABASE_SERVICE_KEY) {
+        throw new Error("Brakuje SUPABASE_SERVICE_KEY w zmiennych Netlify.");
+      }
+
+      if (data.type === "about-reset") {
+        const removed = await supabaseRequest(
+          "profile_note?id=eq.1",
+          { method: "DELETE" },
+          SUPABASE_SERVICE_KEY
+        );
+
+        if (!removed.ok) {
+          return reply(502, await supabaseError(removed));
+        }
+
+        return reply(200, { message: "Przywrócono domyślną notatkę." });
+      }
+
+      const title = typeof data.title === "string" ? data.title.trim() : "";
+      const lines = (typeof data.body === "string" ? data.body : "")
+        .replace(/\r/g, "")
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
+
+      if (title.length > 60) {
+        return reply(400, { error: "Tytuł może mieć maks. 60 znaków." });
+      }
+
+      if (lines.length > 12) {
+        return reply(400, { error: "Notatka może mieć maks. 12 punktów." });
+      }
+
+      if (lines.some(line => line.length > 140)) {
+        return reply(400, { error: "Jeden punkt może mieć maks. 140 znaków." });
+      }
+
+      const saved = await supabaseRequest(
+        "profile_note?on_conflict=id",
+        {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({
+            id: 1,
+            title: title || null,
+            body: lines.join("\n") || null,
+            updated_at: new Date().toISOString()
+          })
+        },
+        SUPABASE_SERVICE_KEY
+      );
+
+      if (!saved.ok) {
+        return reply(502, await supabaseError(saved));
+      }
+
+      return reply(200, { message: "Zapisano." });
     }
 
     // --- Album: dodatkowe zdjęcia w ramkach ---
