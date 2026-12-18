@@ -148,10 +148,16 @@
       transform: rotate(-2deg);
     }
 
-    .photo-left { grid-area: left; transform: rotate(-3deg); }
-    .photo-right { grid-area: right; transform: rotate(3deg); }
-    .photo-note.empty { display: none; }
-    body.admin .photo-note.empty { display: block; }
+    .photo-col { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+    .photo-col-left { grid-area: left; }
+    .photo-col-right { grid-area: right; padding-top: 44px; }
+    .photo-col .photo-note { margin: 10px 0 0; }
+    .photo-col .photo-note:nth-child(odd) { transform: rotate(-3deg); }
+    .photo-col .photo-note:nth-child(even) { transform: rotate(2.5deg); }
+
+    .about-admin { display: none; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+    body.admin .about-admin { display: flex; }
+    .about-card .about-admin .secondary-button { display: inline-block; margin: 0; }
 
     .photo-frame {
       display: grid;
@@ -163,8 +169,6 @@
     }
 
     .photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .photo-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #c9a6b8; font-size: 2.2rem; text-align: center; }
-    .photo-empty span { font-size: 0.85rem; }
 
     .photo-caption {
       min-height: 1.3em;
@@ -183,9 +187,11 @@
     @media (max-width: 760px) {
       .about-stage {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-areas: "left right" "card card";
-        gap: 20px 14px;
+        grid-template-areas: "card card" "left right";
+        gap: 24px 14px;
       }
+
+      .photo-col-right { padding-top: 0; }
 
       .photo-note { padding: 8px 8px 10px; }
       .photo-caption { font-size: 1rem; }
@@ -356,6 +362,25 @@
     .arrow-value { min-width: 36px; text-align: center; font-size: 22px; font-weight: 700; }
 
     .garage-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+    /* Edytor notatki o mnie (wykorzystuje styl okienka) */
+    .modal-box label { display: block; margin: 10px 0 4px; font-weight: 700; }
+
+    .modal-box textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      border: 2px solid #ffc2d1;
+      border-radius: 14px;
+      font: inherit;
+      font-size: 16px;
+      line-height: 1.4;
+      resize: vertical;
+    }
+
+    #note-editor .modal-box { width: min(100%, 460px); max-height: 92vh; overflow-y: auto; }
+    .modal-hint { margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8; }
+    #note-editor .primary-button { width: auto; margin: 0; padding: 8px 18px; min-height: 0; }
 
     /* Własne okienko (przeglądarki w telefonach często blokują prompt/alert) */
     .modal {
@@ -594,44 +619,27 @@
       <p>Memories, little pictures and big discoveries!</p>
 
       <div class="about-stage">
-        <figure class="photo-note photo-left empty" id="photo-left">
-          <div class="photo-frame">
-            <img alt="" hidden loading="lazy">
-            <div class="photo-empty"><span aria-hidden="true">📷</span><span>Photo coming soon</span></div>
-          </div>
-          <figcaption class="photo-caption"></figcaption>
-          <div class="photo-tools">
-            <button type="button" class="secondary-button" data-act="change">📷 Add photo</button>
-            <button type="button" class="secondary-button" data-act="caption" hidden>✏️ Caption</button>
-            <button type="button" class="secondary-button" data-act="remove" hidden>🗑 Remove</button>
-            <input type="file" class="file-input" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Choose the left photo">
-          </div>
-        </figure>
+        <div class="photo-col photo-col-left" id="photos-left"></div>
+
         <div class="about-card" id="about">
-        <h2>Hi, I'm Ethan! 👋</h2>
-        <ul class="about-list">
+          <h2 id="about-title">Hi, I'm Ethan! 👋</h2>
+          <ul class="about-list" id="about-list">
           <li><span>🎂</span><span>I'm <strong id="ethan-age">5</strong> years old. My birthday is on 8 January.</span></li>
           <li><span>🏎️</span><span>I love race cars, and I have been to a real Formula 1 race!</span></li>
           <li><span>⚽</span><span>I want to be a famous football player one day.</span></li>
           <li><span>😄</span><span>I love to play and to laugh.</span></li>
           <li><span>🌍</span><span>I love to discover the world!</span></li>
         </ul>
-        <p class="about-birthday" id="ethan-birthday" role="status"></p>
-        <button id="about-listen" type="button" class="secondary-button">🔊 Listen to me</button>
+          <p class="about-birthday" id="ethan-birthday" role="status"></p>
+
+          <div class="about-admin">
+            <button id="gallery-add" type="button" class="secondary-button">➕ Add picture</button>
+            <button id="note-edit" type="button" class="secondary-button">✏️ Edit my note</button>
+            <input id="gallery-input" type="file" class="file-input" multiple accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Choose pictures">
+          </div>
         </div>
-        <figure class="photo-note photo-right empty" id="photo-right">
-          <div class="photo-frame">
-            <img alt="" hidden loading="lazy">
-            <div class="photo-empty"><span aria-hidden="true">📷</span><span>Photo coming soon</span></div>
-          </div>
-          <figcaption class="photo-caption"></figcaption>
-          <div class="photo-tools">
-            <button type="button" class="secondary-button" data-act="change">📷 Add photo</button>
-            <button type="button" class="secondary-button" data-act="caption" hidden>✏️ Caption</button>
-            <button type="button" class="secondary-button" data-act="remove" hidden>🗑 Remove</button>
-            <input type="file" class="file-input" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Choose the right photo">
-          </div>
-        </figure>
+
+        <div class="photo-col photo-col-right" id="photos-right"></div>
       </div>
       <div class="start-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
       <nav>
@@ -659,19 +667,31 @@
       <div class="section-heading">
         <span class="section-icon">📸</span>
         <div>
-          <h2>My pictures</h2>
+          <h2>More pictures</h2>
           <p>Moments I love</p>
         </div>
       </div>
 
       <div id="gallery-grid" class="gallery-grid"></div>
 
-      <div class="gallery-admin">
-        <button id="gallery-add" type="button" class="primary-button">➕ Add picture</button>
-        <input id="gallery-input" type="file" class="file-input" multiple accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Choose pictures">
-        <p class="gallery-hint">You can choose a few pictures at once.</p>
-      </div>
     </section>
+
+    <div id="note-editor" class="modal" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="note-editor-title">
+        <h3 id="note-editor-title">✏️ My note</h3>
+        <label for="note-title-input">Title</label>
+        <input id="note-title-input" type="text" maxlength="60" autocomplete="off">
+        <label for="note-lines-input">About me (one line for each point)</label>
+        <textarea id="note-lines-input" rows="7" autocomplete="off"></textarea>
+        <p class="modal-hint">Start a line with an emoji if you like, e.g. "⚽ I love football!". My age and birthday are added automatically.</p>
+        <p id="note-editor-error" class="modal-error" role="alert"></p>
+        <div class="modal-actions">
+          <button id="note-editor-reset" type="button" class="secondary-button">↺ Reset</button>
+          <button id="note-editor-cancel" type="button" class="secondary-button">Cancel</button>
+          <button id="note-editor-save" type="button" class="primary-button">Save</button>
+        </div>
+      </div>
+    </div>
 
     <div id="lightbox" class="lightbox" hidden>
       <button id="lightbox-close" type="button" class="lightbox-close" aria-label="Close">✖</button>
@@ -1587,9 +1607,6 @@
     const ETHAN_BIRTH_YEAR = 2021;
     const ETHAN_BIRTH_MONTH = 0; // styczeń
     const ETHAN_BIRTH_DAY = 8;
-    const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-      "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
-
     function ethanAgeOn(date) {
       let age = date.getFullYear() - ETHAN_BIRTH_YEAR;
       const birthdayThisYear = new Date(date.getFullYear(), ETHAN_BIRTH_MONTH, ETHAN_BIRTH_DAY);
@@ -1616,29 +1633,6 @@
         days === 1 ? "🎂 My birthday is tomorrow! I will be " + (age + 1) + "!" :
         "🎂 I will be " + (age + 1) + " in " + days + " days!";
     }
-
-    function aboutSpeech() {
-      const age = ethanAgeOn(new Date());
-      const ageWord = NUMBER_WORDS[age] || String(age);
-
-      return "Hi, I'm Ethan! I'm " + ageWord + " years old. My birthday is on the eighth of January. " +
-        "I love race cars, and I have been to a real Formula One race! " +
-        "I want to be a famous football player one day. I love to play and to laugh. I love to discover the world!";
-    }
-
-    document.getElementById("about-listen").addEventListener("click", () => {
-      if (!("speechSynthesis" in window)) return;
-
-      window.speechSynthesis.cancel();
-
-      // zdanie po zdaniu, bo część przeglądarek ucina długie wypowiedzi
-      (aboutSpeech().match(/[^.!?]+[.!?]*/g) || []).forEach(sentence => {
-        const utterance = new SpeechSynthesisUtterance(sentence.trim());
-        utterance.lang = "en-US";
-        utterance.rate = 0.85;
-        window.speechSynthesis.speak(utterance);
-      });
-    });
 
     renderAbout();
     document.addEventListener("visibilitychange", renderAbout);
@@ -1702,144 +1696,139 @@
     document.addEventListener("visibilitychange", refreshLessonProgress);
     refreshLessonProgress();
 
-    // --- Zdjęcia we wstępie (lewa i prawa ramka, jak przyczepione notatki) ---
+    // --- Notatka o mnie (edytowana po kłódce) ---
 
-    const PHOTO_SLOTS = ["left", "right"];
-    let profile = {};
+    const DEFAULT_NOTE = {
+      title: "Hi, I'm Ethan! 👋",
+      lines: [
+        "🏎️ I love race cars, and I have been to a real Formula 1 race!",
+        "⚽ I want to be a famous football player one day.",
+        "😄 I love to play and to laugh.",
+        "🌍 I love to discover the world!"
+      ]
+    };
 
-    function photoElements(slot) {
-      const figure = document.getElementById("photo-" + slot);
+    let aboutNote = null;
 
-      return {
-        figure,
-        input: figure.querySelector('input[type="file"]'),
-        img: figure.querySelector("img"),
-        empty: figure.querySelector(".photo-empty"),
-        caption: figure.querySelector(".photo-caption"),
-        change: figure.querySelector('[data-act="change"]'),
-        edit: figure.querySelector('[data-act="caption"]'),
-        remove: figure.querySelector('[data-act="remove"]')
-      };
+    function noteTitle() {
+      return (aboutNote && aboutNote.title) || DEFAULT_NOTE.title;
     }
 
-    function renderProfile() {
-      PHOTO_SLOTS.forEach(slot => {
-        const el = photoElements(slot);
-        const row = profile[slot];
-        const hasPhoto = Boolean(row && row.image_url);
+    function noteLines() {
+      const body = aboutNote && aboutNote.body;
+      if (!body) return DEFAULT_NOTE.lines;
+      return body.split("\n").map(line => line.trim()).filter(Boolean);
+    }
 
-        el.figure.classList.toggle("empty", !hasPhoto);
-        el.img.hidden = !hasPhoto;
-        el.empty.hidden = hasPhoto;
+    // Emoji na początku wiersza staje się ikoną, reszta tekstem
+    function splitLine(line) {
+      const match = line.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*([\s\S]*)$/u);
+      return match ? { icon: match[1], text: match[2] } : { icon: "•", text: line };
+    }
 
-        if (hasPhoto) {
-          el.img.src = row.image_url;
-          el.img.alt = row.caption || "A photo of Ethan";
-        } else {
-          el.img.removeAttribute("src");
-        }
+    function renderNote() {
+      document.getElementById("about-title").textContent = noteTitle();
+      const list = document.getElementById("about-list");
+      list.replaceChildren();
 
-        el.caption.textContent = hasPhoto ? row.caption || "" : "";
-        el.change.textContent = hasPhoto ? "📷 Change photo" : "📷 Add photo";
-        el.edit.hidden = !hasPhoto;
-        el.remove.hidden = !hasPhoto;
+      // pierwszy punkt zawsze sam liczy wiek
+      const first = document.createElement("li");
+      first.innerHTML = "<span>🎂</span><span>I'm <strong id=\"ethan-age\">5</strong> years old. My birthday is on 8 January.</span>";
+      list.appendChild(first);
+
+      noteLines().forEach(line => {
+        const { icon, text } = splitLine(line);
+        const item = document.createElement("li");
+        const iconEl = document.createElement("span");
+        const textEl = document.createElement("span");
+        iconEl.textContent = icon;
+        textEl.textContent = text;
+        item.append(iconEl, textEl);
+        list.appendChild(item);
       });
+
+      renderAbout();
     }
 
-    async function loadProfile() {
+    async function loadAbout() {
       try {
-        const rows = await requestJSON(API_URL + "?type=profile");
-        profile = {};
-        if (Array.isArray(rows)) rows.forEach(row => { profile[row.slot] = row; });
+        const rows = await requestJSON(API_URL + "?type=about");
+        aboutNote = Array.isArray(rows) && rows[0] ? rows[0] : null;
       } catch {
-        profile = {};
+        aboutNote = null;
       }
 
-      renderProfile();
+      renderNote();
     }
 
-    async function profileRequest(payload) {
-      try {
-        await postJSON({ ...payload, password: adminPassword });
-        await loadProfile();
-      } catch (error) {
-        openModal({ title: "Couldn't save", message: error.message, showCancel: false });
-        if (/wrong password/i.test(error.message)) lockAdmin();
-      }
+    const noteEditor = document.getElementById("note-editor");
+
+    function closeNoteEditor() {
+      noteEditor.hidden = true;
     }
 
-    function askCaption(slot) {
-      return openModal({
-        title: "Photo caption",
-        message: "Write a short caption for this photo. You can leave it empty.",
-        withInput: true,
-        inputType: "text",
-        allowEmpty: true,
-        initial: (profile[slot] && profile[slot].caption) || "",
-        maxLength: 160,
-        okText: "Save"
-      });
-    }
-
-    PHOTO_SLOTS.forEach(slot => {
-      const el = photoElements(slot);
-
-      el.change.addEventListener("click", () => el.input.click());
-
-      el.input.addEventListener("change", async () => {
-        const file = el.input.files[0];
-        if (!file) return;
-
-        let base64;
-
-        try {
-          let blob = file;
-
-          if (file.type === "image/gif") {
-            if (file.size > MAX_GIF_BYTES) throw new Error("This GIF is too big (max 2.5 MB).");
-          } else if (file.type.startsWith("image/")) {
-            blob = await shrinkImage(file);
-          } else {
-            throw new Error("Please choose a picture.");
-          }
-
-          base64 = await readAsBase64(blob);
-        } catch (error) {
-          el.input.value = "";
-          openModal({ title: "Couldn't use this photo", message: error.message, showCancel: false });
-          return;
-        }
-
-        el.input.value = "";
-        const caption = await askCaption(slot);
-        if (caption === null) return;
-
-        await profileRequest({ type: "profile-photo", slot, caption, imageData: base64 });
-      });
-
-      el.edit.addEventListener("click", async () => {
-        const caption = await askCaption(slot);
-        if (caption === null) return;
-        await profileRequest({ type: "profile-photo", slot, caption });
-      });
-
-      el.remove.addEventListener("click", async () => {
-        const confirmed = await openModal({ title: "Remove photo?", message: "This photo will be removed from the page.", okText: "Remove" });
-        if (!confirmed) return;
-        await profileRequest({ type: "profile-photo-delete", slot });
-      });
+    document.getElementById("note-edit").addEventListener("click", () => {
+      document.getElementById("note-title-input").value = noteTitle();
+      document.getElementById("note-lines-input").value = noteLines().join("\n");
+      document.getElementById("note-editor-error").textContent = "";
+      noteEditor.hidden = false;
+      document.getElementById("note-title-input").focus();
     });
 
-    loadProfile();
+    document.getElementById("note-editor-cancel").addEventListener("click", closeNoteEditor);
+    document.addEventListener("keydown", event => { if (event.key === "Escape" && !noteEditor.hidden) closeNoteEditor(); });
+
+    async function sendNote(payload, button) {
+      const errorBox = document.getElementById("note-editor-error");
+      button.disabled = true;
+      errorBox.textContent = "";
+
+      try {
+        await postJSON({ ...payload, password: adminPassword });
+        await loadAbout();
+        closeNoteEditor();
+      } catch (error) {
+        errorBox.textContent = error.message;
+        if (/wrong password/i.test(error.message)) lockAdmin();
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById("note-editor-save").addEventListener("click", event => {
+      const errorBox = document.getElementById("note-editor-error");
+      const title = document.getElementById("note-title-input").value.trim();
+      const body = document.getElementById("note-lines-input").value;
+      const lines = body.split("\n").map(line => line.trim()).filter(Boolean);
+
+      if (lines.length > 12) {
+        errorBox.textContent = "Please use at most 12 points.";
+        return;
+      }
+
+      if (lines.some(line => line.length > 140)) {
+        errorBox.textContent = "One point can have at most 140 characters.";
+        return;
+      }
+
+      sendNote({ type: "about-save", title, body }, event.currentTarget);
+    });
+
+    document.getElementById("note-editor-reset").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      const confirmed = await openModal({ title: "Reset my note?", message: "The note will go back to the original text.", okText: "Reset" });
+      if (confirmed) sendNote({ type: "about-reset" }, button);
+    });
+
+    loadAbout();
 
     // --- Album: dodatkowe zdjęcia w ramkach ---
 
     let gallery = [];
 
-    function updateGalleryVisibility() {
-      const empty = gallery.length === 0;
-      document.getElementById("pictures").classList.toggle("empty", empty);
-      document.getElementById("nav-pictures").classList.toggle("empty", empty);
+    function updateGalleryVisibility(noMore) {
+      document.getElementById("pictures").classList.toggle("empty", noMore);
+      document.getElementById("nav-pictures").classList.toggle("empty", noMore);
     }
 
     function openLightbox(item) {
@@ -1908,9 +1897,17 @@
       return figure;
     }
 
+    // Najnowsze zdjęcia wokół notatki (na zmianę lewa i prawa strona), starsze niżej w albumie
+    const HERO_PHOTOS = 6;
+
     function renderGallery() {
-      document.getElementById("gallery-grid").replaceChildren(...gallery.map(galleryCard));
-      updateGalleryVisibility();
+      const near = gallery.slice(0, HERO_PHOTOS);
+      const more = gallery.slice(HERO_PHOTOS);
+
+      document.getElementById("photos-left").replaceChildren(...near.filter((_, i) => i % 2 === 0).map(galleryCard));
+      document.getElementById("photos-right").replaceChildren(...near.filter((_, i) => i % 2 === 1).map(galleryCard));
+      document.getElementById("gallery-grid").replaceChildren(...more.map(galleryCard));
+      updateGalleryVisibility(more.length === 0);
     }
 
     async function loadGallery() {
